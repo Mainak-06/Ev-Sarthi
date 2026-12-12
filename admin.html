@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV Sarathi — Private Owner Admin Console</title>
+  <style>
+    :root { --bg:#0B1120; --card:#111B33; --border:#1E293B; --text:#F8FAFC; --muted:#94A3B8; --blue:#2563EB; --orange:#E06D2B; --green:#10B981; --red:#EF4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 18px 60px; }
+    .login-box { max-width: 420px; margin: 90px auto; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:20px; }
+    h1, h2, h3 { margin:0 0 8px 0; }
+    .eyebrow { font-family:monospace; font-size:11px; letter-spacing:1.2px; color:#38BDF8; font-weight:700; text-transform:uppercase; }
+    .muted { color:var(--muted); font-size:13px; }
+    input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #334155; background:#0F172A; color:#F8FAFC; font-size:14px; margin-bottom:12px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:10px; border:none; font-weight:700; font-size:13px; cursor:pointer; }
+    .btn-blue { background:var(--blue); color:#fff; }
+    .btn-orange { background:var(--orange); color:#fff; }
+    .btn-green { background:var(--green); color:#fff; }
+    .btn-ghost { background:#1E293B; color:#E2E8F0; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; }
+    .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:20px; }
+    .kpi { background:#0F172A; border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .kpi-val { font-size:24px; font-weight:800; color:#38BDF8; }
+    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid #1E293B; }
+    th { color:#94A3B8; font-size:11px; text-transform:uppercase; letter-spacing:0.6px; }
+    .pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:700; font-family:monospace; }
+    .hidden { display:none; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-box">
+    <div class="eyebrow" style="color:#F59E0B;">PRIVATE ROUTE · /admin · OWNER ONLY</div>
+    <h2 style="margin-top:8px;">EV Sarathi Owner Login</h2>
+    <p class="muted" style="margin-bottom:18px;">Verified strictly against backend <code>.env</code> credentials. Never accessible to regular or paid subscribers.</p>
+    <form id="adminLoginForm">
+      <label class="muted">Owner Email</label>
+      <input id="adminEmail" type="email" required autocomplete="username" placeholder="Enter owner email" />
+      <label class="muted">Owner Password</label>
+      <input id="adminPass" type="password" required autocomplete="current-password" placeholder="Enter owner password" />
+      <button type="submit" class="btn btn-blue" style="width:100%;justify-content:center;">🔐 Sign In to Owner Console</button>
+    </form>
+    <div id="loginErr" style="color:#F87171;font-size:13px;margin-top:10px;"></div>
+  </div>
+
+  <div id="dashView" class="wrap hidden">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">EV SARATHI INDIA · PRIVATE OWNER CONSOLE (/admin)</div>
+        <h1>Master Database &amp; Live Sync Control</h1>
+        <div id="ownerMeta" class="muted"></div>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost" onclick="loadDashboard()">↻ Refresh</button>
+        <a href="/" class="btn btn-ghost" style="text-decoration:none;">← Public App</a>
+        <button class="btn" style="background:#7F1D1D;color:#FEE2E2;" onclick="logoutAdmin()">🔒 Logout</button>
+      </div>
+    </div>
+
+    <div class="grid-4" id="kpiRow"></div>
+
+    <!-- 1. Data Source & Live API Sync -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <div>
+          <div class="eyebrow">DATA SOURCE &amp; LIVE API SYNC CONNECTOR</div>
+          <h3>Plug-and-Play Government Data Adapter</h3>
+          <div id="syncMeta" class="muted"></div>
+        </div>
+        <span id="syncBadge" class="pill" style="background:rgba(37,99,235,0.2);color:#93C5FD;"></span>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="apiUrl" style="flex:1;min-width:240px;margin:0;" value="/api/v1/gov-feed" placeholder="/api/v1/gov-feed or BEE/VAHAN URL" />
+        <input id="apiKey" type="password" style="flex:1;min-width:200px;margin:0;" placeholder="Optional Official BEE / VAHAN API Key" />
+        <button class="btn btn-blue" onclick="runLiveSync()">⚡ Test Live API Sync</button>
+      </div>
+      <div id="syncMsg" class="muted"></div>
+    </div>
+
+    <!-- 2. AI Govt Auto-Update Queue -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <div>
+          <div class="eyebrow" style="color:#F59E0B;">AI-POWERED GOVT AUTO-UPDATE PIPELINE</div>
+          <h3>Pending Govt Update Queue (Human-in-the-Loop)</h3>
+        </div>
+        <button class="btn btn-orange" onclick="checkGovtUpdates()">🤖 Check Govt Updates Now</button>
+      </div>
+      <div id="queueBox"></div>
+    </div>
+
+    <!-- 3. Pilot & Demo Inquiries -->
+    <div class="card">
+      <div class="eyebrow" style="color:#10B981;">LIVE SQLITE · data/ev_saarthi.db</div>
+      <h3>Pilot &amp; Demo Inquiries</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Organization / CPO</th><th>Role</th><th>Planned Hubs</th><th>Email</th><th>City / State</th><th>Submitted</th></tr></thead>
+          <tbody id="inquiryBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4. Registered Users -->
+    <div class="card">
+      <div class="eyebrow">LIVE SQLITE · AUTH / OTP USERS</div>
+      <h3>Registered Users</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Plan</th><th>Created</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+let adminToken = sessionStorage.getItem("evs_admin_token") || "";
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+  if (adminToken) headers["Authorization"] = "Bearer " + adminToken;
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  document.getElementById("loginErr").textContent = "";
+  try {
+    const res = await api("/api/v1/admin/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: document.getElementById("adminEmail").value.trim(),
+        password: document.getElementById("adminPass").value
+      })
+    });
+    adminToken = res.token;
+    sessionStorage.setItem("evs_admin_token", adminToken);
+    document.getElementById("ownerMeta").textContent = "Signed in as " + res.admin_email;
+    showDash();
+  } catch (err) {
+    document.getElementById("loginErr").textContent = err.message;
+  }
+});
+
+function showDash() {
+  document.getElementById("loginView").classList.add("hidden");
+  document.getElementById("dashView").classList.remove("hidden");
+  loadDashboard();
+}
+
+async function logoutAdmin() {
+  try { await api("/api/v1/admin/logout", { method: "POST" }); } catch (e) {}
+  adminToken = "";
+  sessionStorage.removeItem("evs_admin_token");
+  document.getElementById("dashView").classList.add("hidden");
+  document.getElementById("loginView").classList.remove("hidden");
+}
+
+async function loadDashboard() {
+  try {
+    const d = await api("/api/v1/admin/dashboard");
+    const st = d.state_stats;
+    const pending = d.pending_updates.filter(x => x.status === "PENDING_OWNER_APPROVAL").length;
+    document.getElementById("kpiRow").innerHTML = `
+      <div class="kpi"><div class="muted">Live Public EVCS</div><div class="kpi-val">${Number(st.total_stations).toLocaleString()}</div></div>
+      <div class="kpi"><div class="muted">Pilot &amp; Demo Inquiries</div><div class="kpi-val" style="color:#10B981;">${d.pilot_inquiries.length}</div></div>
+      <div class="kpi"><div class="muted">Registered Users</div><div class="kpi-val" style="color:#A78BFA;">${d.users.length}</div></div>
+      <div class="kpi"><div class="muted">Pending Govt Updates</div><div class="kpi-val" style="color:#F59E0B;">${pending}</div></div>
+    `;
+    document.getElementById("syncBadge").textContent = "● " + st.badge;
+    document.getElementById("syncMeta").textContent = "Last Synced: " + st.last_synced;
+
+    document.getElementById("inquiryBody").innerHTML = d.pilot_inquiries.length
+      ? d.pilot_inquiries.map(i => `<tr><td>#${i.id}</td><td><strong>${esc(i.name)}</strong></td><td>${esc(i.organization)}</td><td>${esc(i.role)}</td><td>${esc(i.planned_hubs||"-")}</td><td>${esc(i.email)}</td><td>${esc(i.city||"-")}, ${esc(i.state||"-")}</td><td>${esc(i.created_at)}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="muted">No pilot inquiries submitted yet.</td></tr>`;
+
+    document.getElementById("usersBody").innerHTML = d.users.length
+      ? d.users.map(u => `<tr><td>#${u.id}</td><td><strong>${esc(u.name)}</strong></td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${esc(u.plan)}</td><td>${esc(u.created_at)}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="muted">No registered users yet.</td></tr>`;
+
+    document.getElementById("queueBox").innerHTML = d.pending_updates.length
+      ? d.pending_updates.map(u => `
+          <div style="border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:12px;background:#0F172A;">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <span class="pill" style="background:${u.status==='PENDING_OWNER_APPROVAL'?'rgba(245,158,11,0.2)':'rgba(16,185,129,0.2)'};color:${u.status==='PENDING_OWNER_APPROVAL'?'#FCD34D':'#6EE7B7'};">${esc(u.id)} · ${esc(u.status)}</span>
+              <span class="muted" style="font-size:12px;">Verified Govt Feed</span>
+            </div>
+            <div style="font-weight:700;margin-bottom:4px;">${esc(u.summary)}</div>
+            <div class="muted" style="margin-bottom:8px;">Parser: ${esc(u.parser_engine)}</div>
+            <table>
+              <thead><tr><th>State</th><th>Old</th><th>New</th><th>Delta</th></tr></thead>
+              <tbody>${u.comparisons.map(c => `<tr><td>${esc(c.name)} (${esc(c.ab)})</td><td>${c.old_stations}</td><td style="color:#38BDF8;font-weight:700;">${c.new_stations}</td><td style="color:#10B981;font-weight:700;">+${c.delta}</td></tr>`).join("")}</tbody>
+            </table>
+            ${u.status === "PENDING_OWNER_APPROVAL" ? `<div class="row" style="margin-top:10px;"><button class="btn btn-green" onclick="approveUpdate('${esc(u.id)}')">✅ Approve &amp; Publish</button><button class="btn btn-ghost" onclick="dismissUpdate('${esc(u.id)}')">Dismiss</button></div>` : ""}
+          </div>`).join("")
+      : `<div class="muted">Queue is empty. Click "Check Govt Updates Now" to scan official PIB / BEE / PM E-DRIVE feeds.</div>`;
+  } catch (err) {
+    logoutAdmin();
+  }
+}
+
+async function runLiveSync() {
+  document.getElementById("syncMsg").textContent = "⏳ Syncing live feed...";
+  try {
+    const res = await api("/api/v1/admin/sync-live-feed", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "live_api",
+        api_url: document.getElementById("apiUrl").value.trim() || "/api/v1/gov-feed",
+        api_key: document.getElementById("apiKey").value.trim()
+      })
+    });
+    document.getElementById("syncMsg").textContent = "✓ Live sync completed! National total: " + Number(res.total_stations).toLocaleString();
+    loadDashboard();
+  } catch (e) { document.getElementById("syncMsg").textContent = "Error: " + e.message; }
+}
+
+async function checkGovtUpdates() {
+  await api("/api/v1/admin/check-govt-updates", { method: "POST" });
+  loadDashboard();
+}
+
+async function approveUpdate(id) {
+  await api("/api/v1/admin/approve-update/" + encodeURIComponent(id), { method: "POST" });
+  loadDashboard();
+}
+
+async function dismissUpdate(id) {
+  await api("/api/v1/admin/dismiss-update/" + encodeURIComponent(id), { method: "POST" });
+  loadDashboard();
+}
+
+if (adminToken) showDash();
+</script>
+</body>
+</html>
