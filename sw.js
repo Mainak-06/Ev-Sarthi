@@ -1,6 +1,6 @@
 // EV Sarathi India — Lightweight Budget-Phone PWA Service Worker
 // Strictly NEVER caches /api/* or /admin routes
-const CACHE_NAME = "ev-sarathi-shell-v39";
+const CACHE_NAME = "ev-sarathi-shell-v40";
 const SHELL_URLS = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
